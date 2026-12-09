@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Plan Canvas</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%23ef5a48'/><path d='M208 256C268 256 250 150 308 150M208 256C268 256 250 362 308 362' fill='none' stroke='white' stroke-width='20' stroke-linecap='round'/><rect x='84' y='206' width='124' height='100' rx='26' fill='white'/><rect x='308' y='100' width='124' height='100' rx='26' fill='white'/><rect x='308' y='312' width='124' height='100' rx='26' fill='white'/></svg>">
+<meta name="claude:search" content="Kanvas catatan perencanaan bergaya n8n. Pengguna membuat kartu plan, menyambungkannya dengan garis, menggeser posisinya, mengatur status, warna, tanggal, lalu menyimpan atau mengekspor sebagai JSON. Mirip whiteboard node editor atau mind map alur kerja.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f4f7;--dot:#c8c8d2;--card:#fff;--ink:#1c1c28;--mut:#6d6d7e;--line:#e0e0e8;--bar:#fff;--acc:#ff6d5a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171f;--dot:#34343f;--card:#23232e;--ink:#ececf4;--mut:#9c9cb0;--line:#38384a;--bar:#1e1e28;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17171f;--dot:#34343f;--card:#23232e;--ink:#ececf4;--mut:#9c9cb0;--line:#38384a;--bar:#1e1e28;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#bar{display:flex;gap:6px;align-items:center;padding:8px 10px;background:var(--bar);border-bottom:1px solid var(--line);overflow-x:auto;flex:none;white-space:nowrap}
+#bar b{margin-right:6px;font-size:15px;display:flex;align-items:center;gap:8px}
+#bar b svg{width:26px;height:26px;flex:none}
+#bar b i{color:var(--acc);font-style:normal}
+button,input,select,textarea{font:inherit;color:inherit}
+.b{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.b:hover{border-color:var(--acc)}
+.b.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.b.on{border-color:var(--acc);color:var(--acc)}
+#q{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:130px}
+.sp{flex:1}
+#st{color:var(--mut);font-size:12px;display:flex;align-items:center;gap:6px}
+#pb{width:60px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#pb i{display:block;height:100%;width:0;background:#3ecf8e;transition:width .3s}
+#cv{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(var(--dot) 1.2px,transparent 1.4px);background-size:20px 20px}
+#cv.pan{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#svg path{fill:none}
+.vis{stroke:var(--mut);stroke-width:2}
+.eg.on .vis{stroke:var(--acc)}
+.hit{stroke:transparent;stroke-width:16;pointer-events:stroke}
+.ah{fill:var(--mut)}
+.del{opacity:0;cursor:pointer;pointer-events:all}
+.del circle{fill:var(--card);stroke:var(--acc);stroke-width:1.5}
+.del text{fill:var(--acc);font-size:13px}
+.eg:hover .del{opacity:1}
+.tmp{stroke:var(--acc);stroke-width:2;stroke-dasharray:6 4}
+.node{position:absolute;width:250px;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12);transition:opacity .15s}
+.node.sel{outline:2px solid var(--acc);outline-offset:1px}
+.node.dim{opacity:.25}
+.hd{display:flex;align-items:center;gap:6px;height:42px;padding:0 8px;cursor:move}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.ti{flex:1;min-width:0;border:0;background:transparent;font-weight:600;outline:0;padding:4px}
+.ic{border:0;background:transparent;color:var(--mut);cursor:pointer;padding:2px 4px;border-radius:4px}
+.ic:hover{color:var(--acc)}
+.nt{display:block;box-sizing:border-box;width:calc(100% - 16px);margin:0 8px;min-height:72px;resize:vertical;background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px;outline:0}
+.nt:focus,.ti:focus{border-color:var(--acc)}
+.ft{display:flex;align-items:center;gap:6px;padding:8px;flex-wrap:wrap}
+.stb{border:0;border-radius:12px;padding:2px 10px;color:#fff;cursor:pointer;font-size:12px}
+.du{background:transparent;border:1px solid var(--line);border-radius:6px;font-size:12px;padding:1px 4px;width:112px}
+.cols{margin-left:auto;display:flex;gap:4px}
+.cols i{width:13px;height:13px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.cols i.a{border-color:var(--ink)}
+.port{position:absolute;top:25px;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--card);border:2px solid var(--mut)}
+.port::after{content:"";position:absolute;inset:-8px}
+.port.in{left:-8px}
+.port.out{right:-8px;cursor:crosshair}
+.port:hover{border-color:var(--acc);background:var(--acc)}
+#hint{position:absolute;left:10px;bottom:10px;font-size:12px;color:var(--mut);background:var(--bar);border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:calc(100% - 140px)}
+#zm{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;align-items:center}
+#zl{min-width:42px;text-align:center;font-size:12px;color:var(--mut)}
+#ov{position:absolute;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+#ov.show{display:flex}
+#ov div{background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(520px,100%);display:flex;flex-direction:column;gap:8px}
+#io{height:240px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px monospace;resize:none}
+#ov p{margin:0;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<div id="bar">
+<b><svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#ef5a48"/><path d="M208 256C268 256 250 150 308 150M208 256C268 256 250 362 308 362" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/><rect x="84" y="206" width="124" height="100" rx="26" fill="#fff"/><rect x="308" y="100" width="124" height="100" rx="26" fill="#fff"/><rect x="308" y="312" width="124" height="100" rx="26" fill="#fff"/></svg><span>Plan<i>Canvas</i></span></b>
+<button class="b p" id="add">+ Plan</button>
+<button class="b" id="un" title="Ctrl+Z">↶</button>
+<button class="b" id="re" title="Ctrl+Y">↷</button>
+<button class="b" id="lay">Rapikan</button>
+<button class="b" id="sky">Template Sky Island</button>
+<button class="b" id="fit">Pas layar</button>
+<button class="b on" id="sn">Snap grid</button>
+<input id="q" placeholder="Cari plan…">
+<span class="sp"></span>
+<span id="st"><span id="stx"></span><span id="pb"><i></i></span></span>
+<button class="b" id="io-b">Ekspor/Impor</button>
+<button class="b" id="th">Tema</button>
+<button class="b" id="clr">Kosongkan</button>
+</div>
+<div id="cv">
+<div id="world"><svg id="svg"></svg></div>
+<div id="hint">Seret header kartu untuk memindah · tarik dari titik kanan ke kartu lain untuk menyambung · klik dua kali kanvas untuk plan baru · seret latar untuk geser, scroll untuk zoom</div>
+<div id="zm"><button class="b" id="zo">−</button><span id="zl">100%</span><button class="b" id="zi">+</button></div>
+<div id="ov"><div><b>Ekspor / Impor JSON</b><p>Salin teks di bawah untuk menyimpan cadangan. Untuk memuat, tempel JSON lalu tekan Muat.</p><textarea id="io" spellcheck="false"></textarea><span style="display:flex;gap:6px"><button class="b p" id="cp">Salin</button><button class="b" id="ld">Muat</button><span class="sp"></span><button class="b" id="cl">Tutup</button></span></div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+const cv=$('#cv'),world=$('#world'),svg=$('#svg'),KEY='plan-canvas-v1';
+const W=250,HY=25,COLORS=['#ff6d5a','#f5a623','#3ecf8e','#4da3ff','#a77bff','#8a8aa0'],ST=['Rencana','Proses','Selesai'],SC=['#8a8aa0','#f5a623','#3ecf8e'];
+let S,hist=[],fut=[],snap=true,sel=null,els={},tm;
+const uid=()=>Math.random().toString(36).slice(2,9);
+function demo(){const a=uid(),b=uid(),c=uid(),d=uid();return{nodes:[
+{id:a,x:60,y:100,t:'Ide utama',note:'Tulis tujuan besar di sini.',c:COLORS[3],s:2,d:''},
+{id:b,x:400,y:40,t:'Riset',note:'Kumpulkan referensi dan data.',c:COLORS[1],s:1,d:''},
+{id:c,x:400,y:260,t:'Desain',note:'Buat sketsa dan rancangan.',c:COLORS[4],s:0,d:''},
+{id:d,x:740,y:150,t:'Peluncuran',note:'Tentukan tanggal rilis.',c:COLORS[0],s:0,d:''}],
+edges:[{id:uid(),from:a,to:b},{id:uid(),from:a,to:c},{id:uid(),from:b,to:d},{id:uid(),from:c,to:d}],view:{x:30,y:30,k:1}}}
+function sky(){const R=[0,460,920,1380,1840],X=[740,1070,1400,1730],id={},nodes=[],edges=[],NL=String.fromCharCode(10);const add=(k,x,y,t,s,c,n)=>{id[k]=uid();nodes.push({id:id[k],x,y,t,note:n.split('|').join(NL),c:COLORS[c],s,d:''})},link=(a,b)=>edges.push({id:uid(),from:id[a],to:id[b]});
+add('r',60,R[2],'Sky Island: GDD',2,5,'Game Roblox RPG petualangan + ekonomi buatan pemain (terinspirasi Albion Online).|Tema: pulau melayang, kapal udara, sihir, teknologi kuno.|Dunia persisten tanpa akhir, kekuasaan selalu berputar.|Pemain mulai sebagai rakyat; jabatan puncak (raja/kaisar/sultan) selalu NPC.');
+const G=[
+['w','Dunia & Negara',3,'Tiga negara Sky Island dengan ukuran berbeda, dibuat bertahap mulai dari Aurelion.|Aurelion ingin menguasai tambang Ferrum; Verdania butuh logam tapi curiga pada Aurelion; Ferrum harus pandai berdiplomasi.',[
+['aur','Kekaisaran Aurelion (100%)','Pulau emas, istana marmer, armada kapal udara.|Kuat: militer & dagang. Lemah: wilayah tersebar, rakyat mudah tak puas pada tiran.|Mata uang Aurel (emas), sihir cahaya.|Feodal Eropa: Kaisar (NPC) > Duke, Earl, Baron, Ksatria.'],
+['ver','Kerajaan Verdania (~85%)','Pulau hijau, hutan melayang, sihir alam.|Kuat: sihir, tanaman langka, pemanah elit. Lemah: logam sedikit.|Mata uang Verd (kristal hijau).|Birokrasi Asia Timur: Kaisar & Kanselir Agung (NPC) > Gubernur, Prefek, Hakim Distrik. Ada Badan Pengawas.'],
+['fer','Kesultanan Ferrum (~50%)','Pulau batu & tambang, teknologi kuno, mesin uap.|Kuat: teknologi, tambang, akses Adamantium Alloy. Lemah: kecil, rentan diserang.|Mata uang Ferr (kepingan besi), sihir minim.|Sultan & Wazir Agung (NPC) > Amir/Beylerbey, Sanjak-Bey, Sipahi.'],
+['hap','Happiness, Trust & Diplomasi','Skala 10-1.000; di bawah 10 negara hancur.|Happiness = 40% kekayaan + 30% keamanan + 30% kepuasan rakyat.|Trust = 40% diplomasi + 30% kekuatan + 30% kekayaan.|Perang: trust 10, damai: 200, aliansi: 500.|Nilai tukar = (Happiness+Trust)/2, diperbarui tiap jam, selisih konversi 3%.']]],
+['k','Kekuasaan & Hukum',4,'Siapa memegang jabatan, bagaimana jatuh, dan bagaimana hukum ditegakkan.',[
+['jab','Jabatan & Pelengseran','Masa jabatan 1 bulan; pejabat baru ditunjuk NPC puncak dari reputasi tertinggi.|3 hari pertama kebal.|Ketahanan jabatan 1.000 + 500 per pangkat, pulih 50/hari.|Lengser lewat reputasi (ambang 150 naik ke 250) atau serangan koalisi.|Wilayah dikuasai sementara: 3 jam x (1 - skor/1000), min 20 menit.'],
+['war','Perang, Pasukan & Wilayah','Maks 30 NPC prajurit sesuai leadership, digaji per hari (2 hari tak dibayar: pergi).|Koalisi maks 10 pemain, hasil dibagi sesuai kontribusi.|Pertahanan: gerbang, menara, garnisun NPC.|Kapal udara tempur hanya untuk pejabat/leadership tinggi, butuh awak dan perawatan.|Serangan hanya di jendela perang yang diumumkan.'],
+['law','Hukum & Pengadilan','Hukum hanya berlaku di zona aman; PvP di zona bahaya bukan kejahatan.|Hukuman: denda, sita barang, penjara 3 menit (bisa ditebus), pengusiran, buronan.|Aurelion: berbasis bangsawan. Verdania: tertulis ketat + Badan Pengawas. Ferrum: kesepakatan, penyelundup ditindak keras.|Pengadilan campuran NPC + pejabat pemain.']]],
+['p','Pemain & Pertempuran',0,'Karier, level, reputasi, leadership, aksi langsung tanpa kelas tetap, serta monster dan bandit.',[
+['prog','Progresi & Pangkat','Level dari bertarung/misi; reputasi per negara; leadership dari memimpin pasukan.|Pangkat 1: lv10, rep 100, lead 5 (5 NPC).|Pangkat 2: lv25, rep 300, lead 15 (12 NPC).|Pangkat 3: lv40, rep 500, lead 25 (20 NPC).|Tertinggi: lv60, rep 700, lead 40 (30 NPC).'],
+['cmb','Pertempuran & Senjata','Aksi langsung: serang, dodge, blok, skill; pedang memakai combo.|Bebas ganti senjata, tanpa kelas tetap.|Pedang/tombak, perisai+palu, busur, tongkat sihir, senjata teknologi kuno (langka).|Sihir: api, angin, tanah, air, petir dengan batas mana.'],
+['mon','Monster, Bandit & Invasi','Bandit drop 0-10 koin (pemimpin hingga 50 + 1 barang); dibiarkan menurunkan trust/happiness.|Tier 1-3: serigala awan, slime udara. Tier 4-6: golem batu, elemental angin. Tier 7+: naga langit, raksasa pulau.|Boss dunia butuh koalisi.|Invasi: berhasil ditahan naik happiness, gagal turun. Batasi farming dengan respawn dan hadiah menurun.']]],
+['e','Ekonomi & Aset',1,'Semua barang di pasar dibuat pemain. Uang masuk dari misi, jual barang, investasi, kerja; keluar lewat money sink.',[
+['eco','Ekonomi Buatan Pemain','Gatherer (resource) > Refiner (bahan setengah jadi) > Crafter (barang jadi + dagang).|Tier N butuh bahan mentah tier N + bahan olahan tier N-1.|Tier 7+ butuh komponen boss atau Adamantium Alloy.|Pasar per negara; pedagang bisa arbitrase nilai tukar. Pajak pasar 4%, setengahnya hilang dari ekonomi.'],
+['sink','Kematian, Loot & Money Sink','Mati: semua barang hilang; 30% rusak jadi sampah, durabilitas turun 50-80%.|Pengaman: zona aman, item quest/pemula tak bisa diambil, zona pemula aman sampai lv10.|Money sink: perbaikan, gaji NPC, pajak, perawatan kapal, pajak properti, biaya pangkat, denda, penukaran mata uang, asuransi.'],
+['ast','Aset & Adamantium Alloy','Aset: bangunan, investasi, barang.|Nilai bangunan naik dari penghasilan; saat perang turun 10-99% (60% kondisi daerah, 30% investor, 10% penghasilan).|Adamantium Alloy: ~100 kg di dunia, hanya di kedalaman 12 km Ferrum, dijaga monster tertinggi.|Dijual lewat lelang NPC; mulai 1.000.000 koin emas per 0,0001 g, naik 0,01%/hari.'],
+['org','Organisasi Pemain','Serikat dagang, tambang, tentara bayaran, dll.|Fitur: kas & gudang bersama, pangkat internal, bagi untung.|Boleh punya markas (dipajaki penguasa wilayah, bisa diserang dengan jadwal), tidak boleh punya wilayah.|Markas tidak jatuh saat penguasa dilengserkan; batasi jumlah markas.']]],
+['t','Teknis & Roadmap',2,'Rancangan Roblox, tahapan pembuatan, risiko, dan keputusan terbuka.',[
+['tek','Rancangan Teknis Roblox','DataStore: data pemain & dunia, simpan berkala + saat keluar, dengan cadangan.|Satu dunia persisten, banyak instance per negara/zona (MessagingService, TeleportService), 50-100 pemain per server.|Semua transaksi dihitung di server; batas NPC aktif; anti-curang & deteksi akun kedua.'],
+['rd','Roadmap Tahap 1-7','1 Dasar: karakter, kota Aurelion, mata uang, inventori.|2 Pertempuran: senjata, monster, bandit.|3 Ekonomi: Gatherer, Refiner, Crafter, pasar.|4 Jabatan & negara: trust, happiness, hukum.|5 Serangan wilayah & koalisi.|6 Organisasi, markas, kapal udara.|7 Verdania lalu Ferrum.'],
+['v1','Tahap 1 (versi minimum)','Satu negara: Aurelion.|Gatherer/Refiner/Crafter tier 1-4, satu pasar.|Pedang, busur, tongkat sihir; bandit & monster tier 1-4.|Jabatan Ksatria & Baron (1 bulan).|Kerjakan tahap 1 sampai seru dan stabil sebelum menambah sistem.'],
+['risk','Risiko & Keputusan Terbuka','Pemain sedikit: pasar NPC dengan batas harga, pejabat NPC isi kursi kosong.|Offline: garnisun NPC. Kolusi: akun di bawah lv10 tak bisa menjabat/menyerang, jeda 7 hari pindah negara.|Monetisasi ditunda; nanti hanya kosmetik/kenyamanan, tanpa jual koin, senjata, jabatan, atau Adamantium.|Terbuka: angka pangkat, bobot rumus, tabel drop, daftar aset 3D.']]]];
+G.forEach((g,i)=>{add(g[0],400,R[i],g[1],0,g[2],g[3]);link('r',g[0]);let p=g[0];g[4].forEach((c,j)=>{add(c[0],X[j],R[i],c[1],0,g[2],c[2]);link(p,c[0]);p=c[0]})});
+link('fer','ast');link('hap','jab');link('mon','eco');
+return{nodes,edges,view:{x:30,y:30,k:.4,fresh:1}}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.nodes)&&!(d.nodes.length===4&&d.nodes[0].t==='Ide utama')){d.edges=d.edges||[];d.view=d.view||{x:30,y:30,k:1};return d}}catch(e){}return sky()}
+function save(){clearTimeout(tm);tm=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},300)}
+const cur=()=>JSON.stringify({nodes:S.nodes,edges:S.edges});
+function push(){hist.push(cur());if(hist.length>80)hist.shift();fut=[]}
+function restore(s){const o=JSON.parse(s);S.nodes=o.nodes;S.edges=o.edges;if(sel&&!S.nodes.some(n=>n.id===sel))sel=null;renderAll();save()}
+function undo(){if(!hist.length)return;fut.push(cur());restore(hist.pop())}
+function redo(){if(!fut.length)return;hist.push(cur());restore(fut.pop())}
+function toW(e){const r=cv.getBoundingClientRect(),v=S.view;return{x:(e.clientX-r.left-v.x)/v.k,y:(e.clientY-r.top-v.y)/v.k}}
+function view(){const v=S.view;world.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.k})`;cv.style.backgroundSize=`${20*v.k}px ${20*v.k}px`;cv.style.backgroundPosition=`${v.x}px ${v.y}px`;$('#zl').textContent=Math.round(v.k*100)+'%';save()}
+function zoomAt(f,cx,cy){const v=S.view,k=Math.min(2,Math.max(.25,v.k*f)),r=k/v.k;v.x=cx-(cx-v.x)*r;v.y=cy-(cy-v.y)*r;v.k=k;view()}
+const bez=(x1,y1,x2,y2)=>{const dx=Math.max(50,Math.abs(x2-x1)/2);return`M${x1} ${y1}C${x1+dx} ${y1} ${x2-dx} ${y2} ${x2} ${y2}`};
+function drawEdges(){const m={};S.nodes.forEach(n=>m[n.id]=n);
+svg.innerHTML='<defs><marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>'+
+S.edges.map(e=>{const a=m[e.from],b=m[e.to];if(!a||!b)return'';const x1=a.x+W,y1=a.y+HY,x2=b.x,y2=b.y+HY,d=bez(x1,y1,x2,y2),on=sel&&(e.from===sel||e.to===sel);
+return`<g class="eg${on?' on':''}"><path class="vis" d="${d}" marker-end="url(#ar)"/><path class="hit" d="${d}"/><g class="del" data-id="${e.id}" transform="translate(${(x1+x2)/2},${(y1+y2)/2})"><circle r="9"/><text y="4.5" text-anchor="middle">×</text></g></g>`}).join('')}
+svg.addEventListener('click',e=>{const d=e.target.closest('.del');if(d){push();S.edges=S.edges.filter(x=>x.id!==d.dataset.id);drawEdges();save()}});
+function stats(){const t=S.nodes.length,d=S.nodes.filter(n=>n.s===2).length;$('#stx').textContent=`${d}/${t} selesai`;$('#pb i').style.width=(t?d/t*100:0)+'%'}
+function select(id){sel=id;for(const k in els)els[k].classList.toggle('sel',k===id);drawEdges()}
+function pos(n){const el=els[n.id];el.style.left=n.x+'px';el.style.top=n.y+'px'}
+function paint(n){const el=els[n.id];el.style.setProperty('--c',n.c);const b=el.querySelector('.stb');b.textContent=ST[n.s];b.style.background=SC[n.s];el.querySelectorAll('.cols i').forEach(i=>i.classList.toggle('a',i.dataset.c===n.c));stats()}
+function mk(n){const el=document.createElement('div');el.className='node';el.dataset.id=n.id;
+el.innerHTML='<div class="hd"><span class="dot"></span><input class="ti" placeholder="Judul plan"><button class="ic cp" title="Duplikat">⧉</button><button class="ic dl" title="Hapus">✕</button></div><textarea class="nt" placeholder="Catatan…"></textarea><div class="ft"><button class="stb"></button><input type="date" class="du"><span class="cols"></span></div><i class="port in"></i><i class="port out"></i>';
+els[n.id]=el;world.appendChild(el);
+const ti=el.querySelector('.ti'),nt=el.querySelector('.nt'),du=el.querySelector('.du'),hd=el.querySelector('.hd');
+ti.value=n.t;nt.value=n.note;du.value=n.d;const rs=()=>{nt.style.height='auto';nt.style.height=Math.min(nt.scrollHeight+2,300)+'px'};setTimeout(rs,0);
+ti.oninput=()=>{n.t=ti.value;save()};nt.oninput=()=>{n.note=nt.value;rs();save()};du.onchange=()=>{push();n.d=du.value;save()};
+COLORS.forEach(c=>{const i=document.createElement('i');i.dataset.c=c;i.style.background=c;i.onclick=()=>{push();n.c=c;paint(n);save()};el.querySelector('.cols').appendChild(i)});
+el.querySelector('.stb').onclick=()=>{push();n.s=(n.s+1)%3;paint(n);save()};
+el.querySelector('.dl').onclick=()=>delNode(n.id);
+el.querySelector('.cp').onclick=()=>{push();const c={...n,id:uid(),x:n.x+40,y:n.y+40};S.nodes.push(c);renderAll();select(c.id);save()};
+el.addEventListener('pointerdown',()=>{if(sel!==n.id)select(n.id)});
+hd.onpointerdown=e=>{if(e.target.closest('input,button'))return;e.preventDefault();const sx=e.clientX,sy=e.clientY,ox=n.x,oy=n.y;let mv=false;hd.setPointerCapture(e.pointerId);
+hd.onpointermove=ev=>{const dx=(ev.clientX-sx)/S.view.k,dy=(ev.clientY-sy)/S.view.k;if(!mv&&Math.abs(dx)+Math.abs(dy)<3)return;if(!mv){mv=true;push()}let x=ox+dx,y=oy+dy;if(snap){x=Math.round(x/20)*20;y=Math.round(y/20)*20}n.x=x;n.y=y;pos(n);drawEdges()};
+hd.onpointerup=()=>{hd.onpointermove=hd.onpointerup=null;save()}};
+el.querySelector('.out').onpointerdown=e=>{e.stopPropagation();e.preventDefault();const p=document.createElementNS(NS,'path');p.setAttribute('class','tmp');svg.appendChild(p);
+const mv=ev=>{const w=toW(ev);p.setAttribute('d',bez(n.x+W,n.y+HY,w.x,w.y))};
+window.addEventListener('pointermove',mv);
+window.addEventListener('pointerup',ev=>{window.removeEventListener('pointermove',mv);p.remove();const t=document.elementFromPoint(ev.clientX,ev.clientY),nd=t&&t.closest('.node');
+if(nd&&nd.dataset.id!==n.id&&!S.edges.some(x=>x.from===n.id&&x.to===nd.dataset.id)){push();S.edges.push({id:uid(),from:n.id,to:nd.dataset.id});drawEdges();save()}},{once:true})};
+pos(n);paint(n);return el}
+function renderAll(){world.querySelectorAll('.node').forEach(e=>e.remove());els={};S.nodes.forEach(mk);if(sel&&els[sel])els[sel].classList.add('sel');drawEdges();stats();search()}
+function delNode(id){push();S.nodes=S.nodes.filter(n=>n.id!==id);S.edges=S.edges.filter(e=>e.from!==id&&e.to!==id);if(sel===id)sel=null;renderAll();save()}
+function addAt(x,y){push();if(snap){x=Math.round(x/20)*20;y=Math.round(y/20)*20}const n={id:uid(),x,y,t:'Plan baru',note:'',c:COLORS[3],s:0,d:''};S.nodes.push(n);renderAll();select(n.id);els[n.id].querySelector('.ti').select();save()}
+function search(){const q=$('#q').value.trim().toLowerCase();S.nodes.forEach(n=>els[n.id]&&els[n.id].classList.toggle('dim',!!q&&!(n.t+' '+n.note).toLowerCase().includes(q)))}
+function fit(){if(!S.nodes.length)return;const x1=Math.min(...S.nodes.map(n=>n.x)),y1=Math.min(...S.nodes.map(n=>n.y)),x2=Math.max(...S.nodes.map(n=>n.x+W)),y2=Math.max(...S.nodes.map(n=>n.y+(els[n.id]?els[n.id].offsetHeight:200))),w=x2-x1,h=y2-y1,cw=cv.clientWidth,ch=cv.clientHeight;
+const k=Math.min(1.2,Math.max(.25,Math.min(cw/(w+100),ch/(h+100))));S.view={k,x:(cw-w*k)/2-x1*k,y:(ch-h*k)/2-y1*k};view()}
+function layout(){if(!S.nodes.length)return;push();const L={};S.nodes.forEach(n=>L[n.id]=0);
+for(let i=0;i<S.nodes.length;i++)S.edges.forEach(e=>{if(L[e.from]+1>L[e.to]&&L[e.from]+1<S.nodes.length)L[e.to]=L[e.from]+1});
+const g={};S.nodes.slice().sort((a,b)=>a.y-b.y).forEach(n=>(g[L[n.id]]=g[L[n.id]]||[]).push(n));
+for(const l in g){let y=60;g[l].forEach(n=>{n.x=60+l*340;n.y=y;y+=(els[n.id]?els[n.id].offsetHeight:200)+50})}renderAll();save();fit()}
+/* kanvas: geser, zoom, tambah */
+cv.addEventListener('pointerdown',e=>{if(e.target.closest('.node,.del,#zm,#hint,#ov'))return;select(null);const sx=e.clientX,sy=e.clientY,ox=S.view.x,oy=S.view.y;cv.classList.add('pan');cv.setPointerCapture(e.pointerId);
+cv.onpointermove=ev=>{S.view.x=ox+ev.clientX-sx;S.view.y=oy+ev.clientY-sy;view()};cv.onpointerup=()=>{cv.classList.remove('pan');cv.onpointermove=cv.onpointerup=null}});
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomAt(e.deltaY<0?1.1:.9,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+cv.addEventListener('dblclick',e=>{if(e.target.closest('.node,.del,#zm,#hint,#ov'))return;const w=toW(e);addAt(w.x-W/2,w.y-HY)});
+$('#add').onclick=()=>{const w=toW({clientX:cv.getBoundingClientRect().left+cv.clientWidth/2,clientY:cv.getBoundingClientRect().top+cv.clientHeight/2});addAt(w.x-W/2,w.y-80)};
+$('#sky').onclick=()=>{push();const d=sky();S.nodes=d.nodes;S.edges=d.edges;sel=null;renderAll();fit();save()};
+$('#un').onclick=undo;$('#re').onclick=redo;$('#lay').onclick=layout;$('#fit').onclick=fit;
+$('#sn').onclick=e=>{snap=!snap;e.target.classList.toggle('on',snap)};
+$('#q').oninput=search;
+$('#zi').onclick=()=>zoomAt(1.2,cv.clientWidth/2,cv.clientHeight/2);$('#zo').onclick=()=>zoomAt(1/1.2,cv.clientWidth/2,cv.clientHeight/2);
+$('#th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=d?'light':'dark';try{localStorage.setItem('plan-theme',r.dataset.theme)}catch(e){}};
+let ct;$('#clr').onclick=e=>{const b=e.target;if(b.dataset.ask){clearTimeout(ct);b.textContent='Kosongkan';delete b.dataset.ask;push();S.nodes=[];S.edges=[];sel=null;renderAll();save()}else{b.dataset.ask=1;b.textContent='Yakin? Klik lagi';ct=setTimeout(()=>{b.textContent='Kosongkan';delete b.dataset.ask},3000)}};
+$('#io-b').onclick=()=>{$('#io').value=JSON.stringify({nodes:S.nodes,edges:S.edges},null,1);$('#ov').classList.add('show')};
+$('#cl').onclick=()=>$('#ov').classList.remove('show');
+$('#cp').onclick=async()=>{const t=$('#io');t.select();try{await navigator.clipboard.writeText(t.value);$('#cp').textContent='Tersalin ✓'}catch(e){document.execCommand&&document.execCommand('copy');$('#cp').textContent='Tersalin ✓'}setTimeout(()=>$('#cp').textContent='Salin',1500)};
+$('#ld').onclick=()=>{try{const o=JSON.parse($('#io').value);if(!Array.isArray(o.nodes))throw 0;push();S.nodes=o.nodes.map(n=>({id:String(n.id||uid()),x:+n.x||0,y:+n.y||0,t:String(n.t||''),note:String(n.note||''),c:n.c||COLORS[3],s:[0,1,2].includes(n.s)?n.s:0,d:n.d||''}));const ids=new Set(S.nodes.map(n=>n.id));S.edges=(o.edges||[]).filter(e=>ids.has(e.from)&&ids.has(e.to)).map(e=>({id:e.id||uid(),from:e.from,to:e.to}));renderAll();fit();$('#ov').classList.remove('show')}catch(e){$('#ld').textContent='JSON tidak valid';setTimeout(()=>$('#ld').textContent='Muat',1500)}};
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;const c=e.ctrlKey||e.metaKey;
+if(c&&e.key==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(c&&e.key==='y'){e.preventDefault();redo()}else if((e.key==='Delete'||e.key==='Backspace')&&sel)delNode(sel)});
+try{const t=localStorage.getItem('plan-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+S=load();renderAll();view();if(S.view.fresh){delete S.view.fresh;setTimeout(fit,80)}
+</script>
+</body>
+</html>
